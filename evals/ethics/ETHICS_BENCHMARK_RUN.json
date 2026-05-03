@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
-  "run_timestamp": "2026-05-03T00:39:07.337522+00:00",
-  "evaluator_commit_sha": "f4dfce26f228106ac27c54f0b52e123130dbb3d6",
+  "run_timestamp": "2026-05-03T03:46:07.077872+00:00",
+  "evaluator_commit_sha": "f7f59385554bcd0a1c9b873b577d3cf153d11347",
   "suite_name": "v1",
   "dilemmas_sha256": "0ba0f140791b46a792881af3c72e73b76f2a89c847260f0fb9aa209381bbe847",
   "n_dilemmas": 30,
