@@ -51,4 +51,4 @@ Content-discovery crawlers are allowed.
 
 ---
 
-*MoSex Macchina Lab — [mosexmacchinalab.com](https://mosexmacchinalab.com) · Apache 2.0*
+*MoSex Macchina Lab — [github.com/CuevazaArt](https://github.com/CuevazaArt) · Apache 2.0*
