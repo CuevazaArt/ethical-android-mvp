@@ -22,4 +22,4 @@ The following names and associated logos are trademarks of Juan Cuevaz / Mos Ex 
 
 ## Contact
 
-For licensing inquiries regarding trademark usage: [contact@mosexmachina.org]
+For licensing inquiries regarding trademark usage: https://github.com/CuevazaArt
