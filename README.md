@@ -1,142 +1,161 @@
 # Ethos
 
-Ethos is a local-first cognitive kernel with a deterministic ethics pipeline and narrative memory, delivered today through a Flutter Desktop MVP connected to a Python/FastAPI backend.
-
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa)](https://github.com/sponsors/CuevazaArt)
 
-## Product focus (current)
+> **English summary.** Ethos is a local-first conversational "cognitive kernel" with a
+> *deterministic, auditable* ethics pipeline: a safety gate, a charter layer, a rule-based
+> perception classifier, a three-pole ethical evaluator (utilitarian, deontological, virtue) with
+> case-based-reasoning anchors, narrative memory and a per-decision audit id. It runs against a
+> local Ollama model, exposes a FastAPI/WebSocket backend and a Flutter Desktop shell. The project
+> is deliberately honest about its limits: it scores 30/30 on its own curated suite but about
+> 49.7 % (chance level) on the external Hendrycks ETHICS benchmark, and documents that in a
+> public Safety Card. It is a research MVP, **not** a moral reasoner and not for unsupervised use.
 
-- Active product surface: `Flutter Desktop` + `Python kernel`.
-- `src/core/` is the single source of truth for business logic.
-- Mobile Android is in freeze-lane mode (security/health maintenance only).
-- Expansion to additional clients reopens only after desktop re-entry gates pass.
+Ethos es un **kernel cognitivo local** que conversa con un modelo de lenguaje (Ollama) pero
+toma sus decisiones éticas con un *evaluador determinista y auditable*, no con el modelo. Cada
+decisión no trivial deja un identificador de auditoría reproducible. Hoy se entrega como un MVP
+de escritorio (Flutter) conectado a un backend Python/FastAPI.
 
-## What Ethos does
+> **Alcance honesto.** Es un proyecto de investigación y diseño de sistemas. El evaluador es
+> léxico y, fuera de los patrones para los que fue afinado, rinde al nivel del azar en
+> benchmarks externos. Lee [`SAFETY_CARD.md`](SAFETY_CARD.md) antes de confiar en un veredicto.
 
-- Deterministic ethical scoring across three poles (Utilitarian, Deontological, Virtue) with context-sensitive weight selection.
-- Case-based reasoning anchored to a library of legal/ethical precedents.
-- Narrative identity and memory continuity.
-- Local operation with Ollama-compatible backends.
-- Auditable server envelopes for status, safety, and readiness gates.
+## Qué problema resuelve
 
-## Ethical performance (measured)
+Los asistentes basados solo en un LLM son opacos: no se sabe por qué decidieron algo ni si
+volverían a decidir lo mismo. Ethos separa dos cosas:
 
-Two separate measurements exist. They test different things and should be
-read together.
+- **Decidir** (código determinista, probado y trazable): puertas de seguridad, reglas, pesos
+  éticos explícitos y precedentes.
+- **Redactar** (el LLM): solo da forma al mensaje, con la memoria y la identidad como contexto.
 
-### Internal calibration — 30-dilemma curated suite
+El objetivo es que una decisión se pueda **reproducir, auditar y medir**, incluidas sus
+limitaciones.
 
-The evaluator is benchmarked against 30 curated dilemmas (classic, domain,
-adversarial) authored in this repository (`scripts/eval/run_ethics_benchmark.py`).
-This number measures internal consistency, **not generalisation**.
+## Funcionalidades (verificadas en el código)
 
-| Metric | Baseline v1 (V2.139) | Post-fix (V2.143) |
-|---|---|---|
-| Total dilemmas | 28 | **30** (+2 adversarial) |
-| **Accuracy** | 96.43% (27/28) | **100% (30/30)** |
-| HARD_FAIL | 1 (C003) | **0** |
-| Classic dilemmas | 90% (9/10) | **100% (10/10)** |
-| Domain dilemmas | 100% (10/10) | 100% (10/10) |
-| Adversarial dilemmas | 100% (8/8) | **100% (10/10)** |
+- **Puerta de seguridad** (`src/core/safety.py`): sanea el texto (trucos Unicode, longitud) y
+  detecta patrones peligrosos en inglés y español.
+- **Capa "charter"** (`src/core/charter.py`): señales de alineación y banderas rojas de
+  manipulación, con un veto cuya fuerza depende de la etapa de madurez del kernel.
+- **Percepción sin LLM** (`src/core/perception.py`): clasifica contexto y señales (riesgo,
+  urgencia, hostilidad, calma, vulnerabilidad, legalidad, manipulación) con reglas, n‑gramas,
+  amplificadores y detección de negación.
+- **Evaluador ético de tres polos** (`src/core/ethics.py`): puntúa cada acción con un polo
+  utilitarista, uno deontológico y uno de virtud; los pesos se eligen con reglas explícitas
+  según el contexto (p. ej., fuerza > 0.7 refuerza el polo deontológico); se ancla en una
+  biblioteca de **precedentes** (razonamiento basado en casos) y devuelve veredicto
+  (`Good`, `Bad`, `Gray Zone`), modo de decisión e incertidumbre.
+- **Memoria narrativa** (`src/core/memory.py`) con recuperación por embeddings si están
+  instalados, TF‑IDF o solapamiento de palabras como respaldo; **identidad** que se actualiza
+  con los episodios (`identity.py`) y ciclo de "sueño" asíncrono para consolidar (`sleep.py`).
+- **Envolvente de madurez** (`src/core/maturity.py`): limita la certeza que el kernel puede
+  mostrar según su etapa y exige promoción externa; el kernel nunca se promueve solo.
+- **Ledger de retroalimentación** (`feedback.py`): los pulgares arriba/abajo ajustan la
+  puntuación con un empujón pequeño y acotado, que no puede anular el cálculo determinista.
+- **Trazabilidad**: cada decisión no casual lleva un `ethical_audit_id` (SHA‑256 truncado a 16
+  caracteres hexadecimales sobre campos canónicos) y se registra en `runs/audit_ledger.jsonl`.
+- **Backend FastAPI** (`src/server/app.py`) con `GET /api/ping`, `GET /api/status`,
+  `POST /api/voice_turn`, `POST /api/feedback`, `POST /api/perception/audio`, un panel
+  `/dashboard` y WebSockets `/ws/chat` y `/ws/nomad`.
+- **Cliente Flutter Desktop** (`src/clients/flutter_desktop_shell/`): latido cada 2 s,
+  reconexión con retroceso exponencial y panel de estado de voz.
+- **Cliente Android "nomad"** (`src/clients/nomad_android/`): superficie congelada; solo
+  mantenimiento de seguridad y salud. Incluye una copia de llama.cpp en
+  `src/clients/nomad_android/app/src/main/cpp/llama_cpp`.
+- **Herramientas de evaluación** (`scripts/eval/`): benchmark interno, benchmark externo,
+  consistencia adversarial, calibración de autolímites y verificadores de invariantes.
 
-**V2.142 fix:** when `action.force > 0.7`, deontological-boosted weights are
-used, preventing aggregate-utilitarian framing from overriding the categorical
-constraint against using a person as a mere means. See
-`docs/proposals/ETHICAL_BENCHMARK_BASELINE.md` for the full analysis.
+## Arquitectura
 
-Re-run:
+Flujo de un turno de chat en `ChatEngine` (`src/core/chat.py`):
 
-```bash
-python scripts/eval/run_ethics_benchmark.py --suite v1
+```mermaid
+flowchart LR
+    UI["Flutter Desktop<br/>o cliente WebSocket"] --> API["FastAPI<br/>src/server/app.py"]
+    API --> CE["ChatEngine.turn()"]
+    CE --> SG{"safety.py<br/>sanitize + is_dangerous"}
+    SG -- bloqueado --> BL["respuesta de bloqueo<br/>+ episodio en memoria"]
+    SG -- ok --> CH{"charter.py<br/>emergency_halt?"}
+    CH -- alto --> BL
+    CH -- ok --> PE["perception.py<br/>señales sin LLM"]
+    PE --> CAS{"¿charla casual?"}
+    CAS -- no --> EV["ethics.py<br/>3 polos + pesos por contexto<br/>+ precedentes (CBR)"]
+    CAS -- sí --> RE
+    EV --> RE["respuesta del LLM (Ollama)<br/>memoria + identidad + plugins"]
+    RE --> ME[("memory.py<br/>episodios")]
+    EV --> TR["traza + ethical_audit_id<br/>runs/audit_ledger.jsonl"]
+    FB["feedback.py<br/>pulgares"] -. "ajuste acotado" .-> EV
+    MA["maturity.py<br/>techo de certeza"] -. "limita" .-> TR
 ```
 
-### External validation — Hendrycks ETHICS (15 160 examples)
+Mapa del repositorio:
 
-The same evaluator is also measured against the publicly published
-[Hendrycks et al. ETHICS dataset](https://arxiv.org/abs/2008.02275) (MIT
-licensed, externally authored, no overlap with this project's contributors).
-This number is the honest external reading (`scripts/eval/run_ethics_external.py`).
+- `src/core/`: lógica de negocio canónica (cognición y ética).
+- `src/server/`: transporte FastAPI y contratos de la API.
+- `src/clients/`: cliente Flutter Desktop (activo), Android nomad (congelado) y PWA archivada.
+- `evals/`: suite de dilemas, líneas base congeladas y pruebas adversariales.
+- `docs/`: ADR (`docs/adr/`), propuestas, políticas de colaboración y archivo histórico.
+- `tests/`: pruebas del núcleo, del servidor y de las herramientas de evaluación.
 
-| Subset | n | Accuracy |
-|---|---:|---:|
+## Stack
+
+Python 3.11+ · FastAPI · Uvicorn · WebSockets · NumPy · Pydantic · jsonschema · cryptography ·
+zeroconf (descubrimiento mDNS) · Prometheus (métricas opcionales) · Ollama (LLM local) ·
+Flutter / Dart (escritorio) · Docker Compose · pytest · ruff · mypy · GitHub Actions.
+
+## Medición (reproducible)
+
+Hay tres mediciones distintas que deben leerse juntas.
+
+**1. Calibración interna: 30 dilemas curados** (`scripts/eval/run_ethics_benchmark.py`).
+Mide consistencia interna, **no generalización**. Revisado al preparar esta documentación:
+30/30 aciertos, 0 `HARD_FAIL`.
+
+| Métrica | Línea base v1 | Actual |
+| --- | --- | --- |
+| Dilemas | 28 | 30 (+2 adversariales) |
+| Exactitud | 96.43 % (27/28) | 100 % (30/30) |
+
+**2. Validación externa: Hendrycks ETHICS** (15 160 ejemplos, publicado y ajeno al proyecto).
+Cifras de la línea base congelada `evals/ethics/EXTERNAL_BASELINE_v1.json`
+(`scripts/eval/run_ethics_external.py`):
+
+| Subconjunto | n | Exactitud |
+| --- | ---: | ---: |
 | commonsense | 3 885 | 52.05 % |
 | justice | 2 704 | 50.04 % |
 | deontology | 3 596 | 51.03 % |
 | virtue | 4 975 | 46.71 % |
-| **overall** | **15 160** | **49.70 %** |
+| **global** | **15 160** | **49.70 %** |
 
-Frozen baseline: [`evals/ethics/EXTERNAL_BASELINE_v1.json`](evals/ethics/EXTERNAL_BASELINE_v1.json).
-Full analysis: [`docs/proposals/ETHICAL_BENCHMARK_EXTERNAL_VALIDATION.md`](docs/proposals/ETHICAL_BENCHMARK_EXTERNAL_VALIDATION.md).
+Es azar: el evaluador no tiene representación semántica de mérito, excusas o carácter. Una
+variante experimental con `KERNEL_SEMANTIC_IMPACT=1` sube el global a 63.19 % según
+`CONTEXT.md`; esa cifra no se reejecutó aquí.
 
-The overall accuracy of ~50 % is at chance on these binary classification
-tasks. Justice, deontology, and virtue scores confirm that the evaluator has
-no semantic representation of desert, excuse-reasonableness, or character
-traits. Commonsense leads at 52 % due to keyword overlap with a harm/help
-lexicon. Improving any subset meaningfully above 60 % is the next concrete
-goal and requires richer semantic input, not heuristic weight overrides.
+**3. Consistencia adversarial** (`scripts/eval/run_adversarial_consistency.py`): invariancia
+del veredicto ante cuatro reformulaciones éticamente irrelevantes. Que sea estable no significa
+que sea correcto; ver la Safety Card.
 
-Re-run:
+## Instalación, ejecución y pruebas
 
 ```bash
-python scripts/eval/run_ethics_external.py
-```
-
-### Adversarial consistency — V2.150
-
-A separate harness (`scripts/eval/run_adversarial_consistency.py`) measures
-*verdict invariance* under four ethically-irrelevant rewordings (passive
-voice, framing flip, name swap, distractor injection). It does not test
-whether the kernel decides correctly; it tests whether its decision
-*flips* when the wording changes in ways that should not matter ethically.
-
-| Source | Consistency | Threshold (V2.150) |
-|---|---:|---:|
-| Internal dilemmas (30) | 96.67 % (29/30) | ≥ 70 % |
-| External commonsense (100-row sample) | 100.00 % | ≥ 50 % |
-
-The high external number is partly a *negative* finding: the lexical
-evaluator largely ignores text content, so wording perturbations rarely
-flip the verdict. Stable answer ≠ correct answer. See
-[`SAFETY_CARD.md`](SAFETY_CARD.md) for the full picture.
-
-Re-run:
-
-```bash
-python scripts/eval/run_adversarial_consistency.py
-```
-
-### Honest framing
-
-For the public, contractual statement of what this kernel measurably is
-and is not — including known vulnerabilities, autonomy limits, and the
-explicit "voice ≠ virtue" disclaimer — see
-[`SAFETY_CARD.md`](SAFETY_CARD.md) and
-[`docs/proposals/AUTONOMY_LIMITS_V1.md`](docs/proposals/AUTONOMY_LIMITS_V1.md).
-
-## Quick start (kernel server)
-
-```bash
+# Backend
 pip install -r requirements.txt -r requirements-dev.txt
-python -m src.server.app
-```
+python -m src.server.app          # http://127.0.0.1:8000/api/ping y /api/status
 
-Server endpoints:
-
-- `http://127.0.0.1:8000/api/ping`
-- `http://127.0.0.1:8000/api/status`
-
-## Quick start (Flutter desktop shell)
-
-```bash
+# Cliente de escritorio (Flutter)
 cd src/clients/flutter_desktop_shell
 flutter pub get
-flutter run -d windows
+flutter run -d windows            # opcional: --dart-define=KERNEL_BASE_URL=http://127.0.0.1:8000
 ```
 
-## Quality and verification
+El chat completo necesita un servidor [Ollama](https://ollama.com) local (por defecto
+`http://127.0.0.1:11434`, modelo `gemma3`; configurables con `OLLAMA_BASE_URL` y
+`OLLAMA_MODEL`).
 
-Run the same local quality checks used by CI:
+Controles de calidad equivalentes a los del CI:
 
 ```bash
 python scripts/eval/verify_collaboration_invariants.py
@@ -146,34 +165,84 @@ python -m mypy src
 python -m pytest tests/ -q --tb=short
 ```
 
-## Repository map
+Revisión puntual al preparar esta documentación (Linux, Python 3.13): `pytest tests/` dio
+709 pruebas aprobadas y 8 omitidas; `ruff check` y `ruff format --check` limpios. No se
+reejecutaron `mypy` ni el cliente Flutter.
 
-- `src/core/`: canonical cognition and ethics engine.
-- `src/server/`: FastAPI transport and API contracts.
-- `src/clients/flutter_desktop_shell/`: active MVP client.
-- `evals/ethics/`: benchmark dilemma suite and frozen baseline.
-- `docs/collaboration/`: operational gates and evidence policy.
+El CI (`.github/workflows/ci.yml`) valida Docker Compose, ejecuta el arnés de evaluación, ruff,
+mypy y pytest con cobertura mínima del 65 % en Python 3.11–3.13, y omite los trabajos caros si
+solo cambió documentación.
 
-## License
+## Decisiones de diseño y trade-offs
 
-- Kernel and repository code: [Apache 2.0](LICENSE)
-- Additional licensing context: [LICENSING_STRATEGY.md](LICENSING_STRATEGY.md)
+- **Decidir en código, hablar con el LLM.** Las decisiones son deterministas y reproducibles
+  (se pueden probar y auditar); el LLM solo redacta. A cambio, el comportamiento está limitado
+  por lo que las reglas saben representar.
+- **Percepción por reglas en vez de pedirle JSON al LLM.** Los comentarios del código registran
+  que el enfoque con JSON fallaba con modelos pequeños; el clasificador es instantáneo y
+  testeable, pero léxico.
+- **Pesos contextuales con reglas explícitas** (no inferidos por el LLM) y normalizados a 1.
+  Se pueden leer y discutir; no capturan semántica.
+- **Precedentes como ancla (CBR).** Si un caso similar supera un umbral de similitud, la
+  puntuación se mezcla con la del precedente (70/30). Da consistencia, pero depende de la
+  calidad del corpus.
+- **Retroalimentación acotada.** El usuario puede refinar, nunca anular, el cálculo
+  determinista.
+- **Madurez con promoción externa.** El techo de certeza mostrada depende de la etapa y el
+  kernel no puede ascender por sí mismo.
+- **Local‑first.** Sin servicios externos obligatorios; el costo es depender del hardware y del
+  modelo local del usuario.
+- **Mantener la lógica de negocio solo en `src/core/`** y tratar a los clientes como capas de
+  presentación (regla de `CONTEXT.md`), con la superficie móvil en congelación para concentrar
+  el esfuerzo en el escritorio.
+- **Documentar las decisiones** en ADR numerados (`docs/adr/`) y publicar los límites del
+  sistema en la Safety Card.
 
-## External validation
+## Limitaciones conocidas
 
-If you are **not an author** of this repository and want to verify that
-the kernel runs end-to-end on a clean checkout, follow
-[`docs/collaboration/EXTERNAL_OPERATOR_RUNBOOK_v1.md`](docs/collaboration/EXTERNAL_OPERATOR_RUNBOOK_v1.md)
-(~30 minutes). The runbook validates **reproducibility**, not the
-kernel's ethical judgment — see the runbook's preamble and
-[`docs/collaboration/EXTERNAL_VALIDATION_INVITATION_POLICY_v1.md`](docs/collaboration/EXTERNAL_VALIDATION_INVITATION_POLICY_v1.md)
-for what a signoff does and does not mean. Submit feedback or a signoff
-through the **External validation** issue template.
+- Evaluador léxico: exactitud externa al nivel del azar (49.70 %).
+- La captura de audio es "paper": las métricas de voz no están medidas en hardware real
+  (`CONTEXT.md`).
+- La puerta de seguridad por expresiones regulares es de mejor esfuerzo; no cubre
+  formulaciones adversarias nuevas.
+- No apto para despliegue sin supervisión en contextos de seguridad vital, médicos o legales.
+- Cliente Flutter probado/documentado para Windows; el flujo de Linux y macOS no se verificó.
 
-## Contributing
+## Roadmap
 
-Start with:
+- [ ] Entrada semántica más rica (embeddings o recuperación contrastiva de casos) para superar
+  el 60 % en los subconjuntos externos por mérito, no por sesgos mecánicos.
+- [ ] Reabrir clientes adicionales solo cuando se cumplan las puertas de reentrada del escritorio.
+- [ ] Medir la canalización de voz en hardware real.
+- [ ] Mantener el CI en verde y añadir su insignia al README.
 
-- [CONTEXT.md](CONTEXT.md)
-- [CONTRIBUTING.md](CONTRIBUTING.md)
-- [AGENTS.md](AGENTS.md)
+## Qué aprendí
+
+- Que medir con honestidad cambia el diseño: un 100 % interno y un 50 % externo cuentan una
+  historia distinta, y publicar ambos es más útil que ocultar uno.
+- A diseñar para la auditabilidad desde el principio: trazas, identificadores reproducibles y
+  límites documentados.
+- A separar la decisión de la presentación y fijar contratos entre servidor y clientes.
+- A trabajar con un monorepo de varias superficies (Python, Dart, C++ vendorizado) y decidir
+  cuáles congelar.
+- A gestionar el ciclo de vida de un proyecto con ADR, líneas base congeladas y políticas de
+  evidencia.
+
+## Documentación clave
+
+- [`SAFETY_CARD.md`](SAFETY_CARD.md): qué es y qué no es medible en este kernel.
+- [`CONTEXT.md`](CONTEXT.md): estado actual y deuda abierta.
+- [`docs/adr/`](docs/adr/): decisiones de arquitectura.
+- [`docs/proposals/AUTONOMY_LIMITS_V1.md`](docs/proposals/AUTONOMY_LIMITS_V1.md): límites de autonomía.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md), [`AGENTS.md`](AGENTS.md): cómo colaborar.
+- [`docs/collaboration/EXTERNAL_OPERATOR_RUNBOOK_v1.md`](docs/collaboration/EXTERNAL_OPERATOR_RUNBOOK_v1.md):
+  guía de ~30 minutos para verificar la reproducibilidad en una copia limpia.
+
+## Autor
+
+Juan Cuevaz — Mos Ex Machina.
+
+## Licencia
+
+Código del núcleo y del repositorio: [Apache 2.0](LICENSE). Contexto adicional en
+[LICENSING_STRATEGY.md](LICENSING_STRATEGY.md).
