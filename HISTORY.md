@@ -357,5 +357,5 @@ Product and operations roadmap (expectations, P0–P3): **[`docs/proposals/STRAT
 
 ---
 
-**MoSex Macchina Lab** — the public-facing name for this project ([mosexmacchinalab.com](https://mosexmacchinalab.com)).  
+**MoSex Macchina Lab** — the public-facing name for this project ([github.com/CuevazaArt](https://github.com/CuevazaArt)).  
 *Ex Machina Foundation* — 2026 · research in computational ethics and civic robotics.
