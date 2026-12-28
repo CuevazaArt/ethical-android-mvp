@@ -9,6 +9,9 @@ on:
       - 'docs/**'
   workflow_dispatch: # Manual trigger
 
+permissions:
+  contents: read
+
 jobs:
   sync-to-wiki:
     runs-on: ubuntu-latest
